@@ -1,3 +1,5 @@
+import path from 'path';
+import fs from 'fs';
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -29,10 +31,26 @@ app.use('/api/rebalance', rebalanceRoutes);
 app.use('/api/simulation', simulationRoutes);
 app.use('/api/ai', aiRoutes);
 
-// Root route
-app.get('/', (_req, res) => {
-  res.send('BALANCE.AI Server API running');
-});
+// Static frontend serving & SPA fallback
+const clientDistPath = fs.existsSync(path.resolve(__dirname, '../../client/dist'))
+  ? path.resolve(__dirname, '../../client/dist')
+  : path.resolve(process.cwd(), 'client/dist');
+
+if (fs.existsSync(clientDistPath)) {
+  app.use(express.static(clientDistPath));
+
+  app.get('*', (req, res) => {
+    if (req.path.startsWith('/api')) {
+      return res.status(404).json({ success: false, error: 'API route not found' });
+    }
+    res.sendFile(path.join(clientDistPath, 'index.html'));
+  });
+} else {
+  // Fallback if client dist is not built
+  app.get('/', (_req, res) => {
+    res.send('BALANCE.AI Server API running');
+  });
+}
 
 // Start Server & DB connection
 const startServer = async (): Promise<void> => {
